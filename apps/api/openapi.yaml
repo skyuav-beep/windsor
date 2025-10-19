@@ -1,0 +1,280 @@
+openapi: 3.0.3
+info:
+  title: Windsor-Referral API
+  version: 0.1.0
+servers:
+  - url: http://localhost:3000/api
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        total:
+          type: integer
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      summary: Register user (Turnstile)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - nickname
+                - turnstileToken
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                nickname:
+                  type: string
+                usdtAddress:
+                  type: string
+                refCode:
+                  type: string
+                turnstileToken:
+                  type: string
+      responses:
+        '204':
+          description: Registered. Verify email required
+  /auth/verify-email:
+    post:
+      summary: Verify email code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - code
+              properties:
+                email:
+                  type: string
+                code:
+                  type: string
+      responses:
+        '200':
+          description: Verified
+  /auth/login:
+    post:
+      summary: Login (Turnstile)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - turnstileToken
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+                turnstileToken:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+  /auth/otp/setup:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Create TOTP secret and QR URI
+      responses:
+        '200':
+          description: OK
+  /auth/otp/verify:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Verify TOTP code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+      responses:
+        '204':
+          description: Verified
+  /me:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Get my profile
+      responses:
+        '200':
+          description: OK
+    patch:
+      security:
+        - bearerAuth: []
+      summary: Update my profile (usdtAddress, telegramChatId)
+      responses:
+        '200':
+          description: Updated
+  /referrals/tree:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Get 2-level referral tree
+      responses:
+        '200':
+          description: OK
+  /windsor-accounts:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Register Windsor account (windsorEmail) & investment
+      responses:
+        '201':
+          description: Created
+    get:
+      security:
+        - bearerAuth: []
+      summary: List Windsor accounts (filter by status)
+      responses:
+        '200':
+          description: OK
+  /windsor-accounts/{id}:
+    patch:
+      security:
+        - bearerAuth: []
+      summary: (Admin) Approve/Reject
+      responses:
+        '200':
+          description: Updated
+  /profits:
+    post:
+      security:
+        - bearerAuth: []
+      summary: (Admin) Create profit entry (manual)
+      responses:
+        '201':
+          description: Created
+  /profits/import:
+    post:
+      security:
+        - bearerAuth: []
+      summary: (Admin) Import profits by Excel
+      responses:
+        '202':
+          description: Accepted for async processing
+  /bonus-payouts:
+    get:
+      security:
+        - bearerAuth: []
+      summary: List bonus payouts (beneficiary)
+      responses:
+        '200':
+          description: OK
+  /withdrawals:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Create withdrawal request (OTP required)
+      responses:
+        '201':
+          description: Created
+    get:
+      security:
+        - bearerAuth: []
+      summary: List my withdrawals
+      responses:
+        '200':
+          description: OK
+  /withdrawals/{id}/pay:
+    post:
+      security:
+        - bearerAuth: []
+      summary: (Admin) Payout via mblockapi (idempotent)
+      responses:
+        '200':
+          description: Paid
+  /admin-wallets:
+    get:
+      security:
+        - bearerAuth: []
+      summary: (Admin) List payout wallets & balance
+      responses:
+        '200':
+          description: OK
+  /announcements:
+    get:
+      summary: List announcements
+      responses:
+        '200':
+          description: OK
+    post:
+      security:
+        - bearerAuth: []
+      summary: (Admin) Create announcement
+      responses:
+        '201':
+          description: Created
+  /tickets:
+    get:
+      security:
+        - bearerAuth: []
+      summary: List my tickets (Admin: all)
+      responses:
+        '200':
+          description: OK
+    post:
+      security:
+        - bearerAuth: []
+      summary: Create ticket
+      responses:
+        '201':
+          description: Created
+  /settings:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Get system settings
+      responses:
+        '200':
+          description: OK
+    put:
+      security:
+        - bearerAuth: []
+      summary: Update settings (bonus levels, fees, min withdrawal, mode)
+      responses:
+        '200':
+          description: Updated

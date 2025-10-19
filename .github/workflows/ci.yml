@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Enable corepack and set pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.6.0 --activate
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: API tests
+        run: pnpm --filter api test:e2e -- --runTestsByPath \
+          test/unit/queue.service.spec.ts \
+          test/unit/profits.service.spec.ts \
+          test/integration/queue.integration.spec.ts \
+          test/integration/worker.integration.spec.ts
+        env:
+          JWT_SECRET: test-secret
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          TURNSTILE_VERIFY_URL: https://challenges.cloudflare.com/turnstile/v0/siteverify
+          REDIS_URL: redis://localhost:6379
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_SECURE: ${{ secrets.SMTP_SECURE }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          OTP_ISSUER: ${{ secrets.OTP_ISSUER }}
+
+      - name: Worker build
+        run: pnpm --filter worker build
+
+      - name: mblockapi unit tests
+        run: pnpm --filter @windsor/mblockapi test

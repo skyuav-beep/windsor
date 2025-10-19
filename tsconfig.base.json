@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@windsor/core": ["packages/core/src/index"],
+      "@windsor/core/*": ["packages/core/src/*"],
+      "@windsor/ui": ["packages/ui/src/index"],
+      "@windsor/ui/*": ["packages/ui/src/*"],
+      "@windsor/mblockapi": ["packages/mblockapi/src/index"]
+    }
+  },
+  "exclude": ["node_modules", "dist", ".turbo"]
+}

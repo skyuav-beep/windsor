@@ -1,0 +1,244 @@
+// Datasource & generator
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== Core Models =====
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String
+  nickname       String
+  role           UserRole  @default(USER)
+  refCode        String    @unique
+  referrerId     String?   @db.VarChar(191)
+  referrer       User?     @relation("UserReferrer", fields: [referrerId], references: [id])
+  referrals      User[]    @relation("UserReferrer")
+  usdtAddress    String?
+  otpEnabled     Boolean   @default(false)
+  otpSecret      String?
+  telegramChatId String?
+  emailVerifiedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  windsorAccounts WindsorAccount[]
+  profitEntries   ProfitEntry[]
+  bonusPayouts    BonusPayout[] @relation("BonusToUser")
+  walletLedgers   WalletLedger[]
+  withdrawals     WithdrawalRequest[]
+  emailVerifications EmailVerification[]
+  tickets          Ticket[]
+
+  @@index([referrerId])
+}
+
+enum UserRole {
+  USER
+  MANAGER
+  ADMIN
+  OWNER
+}
+
+model WindsorAccount {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  windsorEmail   String
+  investedAmount Decimal       @db.Decimal(18, 6)
+  currency       String
+  status         AccountStatus @default(PENDING)
+  approvedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  profitEntries  ProfitEntry[]
+
+  @@unique([userId, windsorEmail])
+  @@index([windsorEmail])
+}
+
+enum AccountStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ProfitEntry {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+  windsorAccountId String
+  windsorAccount  WindsorAccount @relation(fields: [windsorAccountId], references: [id])
+  amountUSD       Decimal        @db.Decimal(18, 6)
+  profitDate      DateTime
+  note            String?
+  source          ProfitSource  @default(MANUAL)
+  status          ProfitStatus  @default(PROCESSED)
+  createdAt       DateTime      @default(now())
+
+  bonusPayouts BonusPayout[]
+
+  @@index([userId, profitDate])
+  @@index([windsorAccountId, profitDate])
+}
+
+enum ProfitSource {
+  MANUAL
+  EXCEL
+}
+
+enum ProfitStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model BonusPayout {
+  id            String       @id @default(cuid())
+  profitEntryId String
+  profitEntry   ProfitEntry  @relation(fields: [profitEntryId], references: [id])
+  beneficiaryId String
+  beneficiary   User         @relation(name: "BonusToUser", fields: [beneficiaryId], references: [id])
+  level         Int
+  percent       Decimal       @db.Decimal(10, 4)
+  amountUSD     Decimal       @db.Decimal(18, 6)
+  status        PayoutStatus  @default(PENDING)
+  txId          String?
+  createdAt     DateTime      @default(now())
+
+  @@index([beneficiaryId, level])
+  @@index([profitEntryId])
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model WalletLedger {
+  id           String          @id @default(cuid())
+  userId       String
+  user         User            @relation(fields: [userId], references: [id])
+  type         LedgerType
+  direction    LedgerDirection
+  amountUSD    Decimal         @db.Decimal(18, 6)
+  balanceAfter Decimal         @db.Decimal(18, 6)
+  refId        String?
+  memo         String?
+  createdAt    DateTime        @default(now())
+
+  @@index([userId, createdAt])
+}
+
+enum LedgerType {
+  BONUS
+  ADJUSTMENT
+  WITHDRAWAL
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+model WithdrawalRequest {
+  id            String            @id @default(cuid())
+  userId        String
+  user          User              @relation(fields: [userId], references: [id])
+  amountUSD     Decimal           @db.Decimal(18, 6)
+  network       String            @default("BEP20")
+  address       String
+  otpVerifiedAt DateTime?
+  status        WithdrawalStatus  @default(PENDING)
+  txHash        String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status, createdAt])
+}
+
+enum WithdrawalStatus {
+  PENDING
+  PAYING
+  PAID
+  REJECTED
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  body        String
+  pinned      Boolean  @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model Ticket {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id])
+  subject    String
+  content    String
+  status     TicketStatus @default(OPEN)
+  adminReply String?
+  closedAt   DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([userId, status])
+}
+
+enum TicketStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+model Setting {
+  key       String @id
+  valueJSON Json
+  updatedAt DateTime @updatedAt
+}
+
+model AdminWallet {
+  id           String     @id @default(cuid())
+  label        String
+  address      String     @unique
+  type         WalletType
+  balanceCache Decimal?   @db.Decimal(38, 18)
+  canPayout    Boolean    @default(false)
+}
+
+enum WalletType {
+  BNB
+  USDT
+}
+
+model AuditLog {
+  id       String   @id @default(cuid())
+  actorId  String?
+  action   String
+  entity   String
+  entityId String?
+  diffJSON Json?
+  ip       String?
+  ua       String?
+  createdAt DateTime @default(now())
+}
+
+model EmailVerification {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  code       String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, code])
+}
